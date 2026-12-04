@@ -28,18 +28,18 @@ html,body{height:100%;overflow:hidden;font-family:"Hind Siliguri",sans-serif;col
 [hidden]{display:none!important}
 
 /* ================= MAKER ================= */
-#mk{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-.wrap{flex:none;width:min(400px,calc(100vw - 16px));padding:22px 22px 16px;transform-origin:center center;position:relative;
+#mk{position:fixed;inset:0;overflow:hidden;touch-action:none}
+.wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);transform-origin:center center;width:min(400px,calc(100vw - 16px));padding:22px 22px 16px;
  background:var(--grain),linear-gradient(180deg,#fffaf0,#fbefd8);border-radius:14px;
  box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(165,42,65,.12),0 24px 50px rgba(90,40,30,.28),0 4px 10px rgba(90,40,30,.15)}
 .wrap::before{content:"";position:absolute;top:-10px;left:50%;width:84px;height:22px;margin-left:-42px;background:rgba(244,167,185,.8);transform:rotate(-2deg);box-shadow:0 2px 4px rgba(0,0,0,.12)}
 .wrap::after{content:"";position:absolute;inset:7px;border:1.5px solid rgba(212,162,76,.55);border-radius:9px;pointer-events:none}
 .t1{font:700 52px/1 var(--hand);color:#a52a41;text-align:center;transform:rotate(-3deg);text-shadow:2px 2px 0 rgba(212,162,76,.4)}
 .sub{font:italic 600 19px var(--serif);text-align:center;color:#8a6f58;margin:4px 0 2px;letter-spacing:.2px}
-.pol{display:block;width:132px;margin:16px auto 8px;background:#fff;padding:8px 8px 28px;box-shadow:0 8px 16px rgba(60,30,20,.28);transform:rotate(3deg);position:relative;cursor:pointer;transition:transform .25s}
+.pol{display:block;width:118px;margin:14px auto 6px;background:#fff;padding:8px 8px 28px;box-shadow:0 8px 16px rgba(60,30,20,.28);transform:rotate(3deg);position:relative;cursor:pointer;transition:transform .25s}
 .pol:active{transform:rotate(1deg) scale(.97)}
 .pol::before{content:"";position:absolute;top:-9px;left:50%;width:56px;height:16px;margin-left:-28px;background:rgba(255,226,122,.8);transform:rotate(-4deg)}
-.pol .ph{height:94px;background:linear-gradient(135deg,#f6e9d6,#f1dcc2);display:flex;align-items:center;justify-content:center;color:#a52a41;font-size:32px;overflow:hidden}
+.pol .ph{height:78px;background:linear-gradient(135deg,#f6e9d6,#f1dcc2);display:flex;align-items:center;justify-content:center;color:#a52a41;font-size:32px;overflow:hidden}
 .pol img{display:none;width:100%;height:100%;object-fit:cover}
 .pol span{position:absolute;bottom:4px;left:0;right:0;text-align:center;font:700 18px var(--hand);color:#6b5a48}
 .cap{font:italic 600 18px var(--serif);text-align:center;color:#8a6f58;margin-bottom:6px}
@@ -54,7 +54,7 @@ html,body{height:100%;overflow:hidden;font-family:"Hind Siliguri",sans-serif;col
 .note ::placeholder{color:#a29078}
 .note:focus-within{box-shadow:2px 4px 9px rgba(60,30,20,.2),0 0 0 2px rgba(165,42,65,.45)}
 .n1{background:#ffe58a;transform:rotate(-1.2deg)}.n2{background:#ffc9d6;transform:rotate(1deg)}.n3{background:#d2eeca;transform:rotate(-.6deg)}
-#status{height:22px;text-align:center;font:700 18px var(--hand);margin-top:2px;color:#7a6650}
+#status{height:18px;text-align:center;font:700 18px var(--hand);margin-top:2px;color:#7a6650}
 #status.err{color:#b3261e}
 .cta{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;width:100%;
  background:linear-gradient(180deg,#c9485c,#9a2238);color:#fff8e6;border:0;border-radius:8px;font:700 27px var(--hand);
@@ -73,7 +73,7 @@ html,body{height:100%;overflow:hidden;font-family:"Hind Siliguri",sans-serif;col
 .adc{margin:4px 0 8px;padding:6px 6px 8px;background:rgba(255,255,255,.6);border:1.5px dashed rgba(74,53,35,.25);border-radius:8px;text-align:center}
 .adl{font:italic 600 14px var(--serif);color:#8a7762;margin-bottom:4px}
 #adBox{display:flex;justify-content:center;min-height:50px}
-.dev{text-align:center;margin-top:12px;font:italic 600 15px/1.1 var(--serif);color:#8a6f58}.dev b{display:block;font:700 27px/1.1 var(--hand);color:#a52a41;font-style:normal}
+.dev{text-align:center;margin-top:8px;font:italic 600 15px/1.1 var(--serif);color:#8a6f58}.dev b{display:block;font:700 23px/1.1 var(--hand);white-space:nowrap;color:#a52a41;font-style:normal}
 .again{display:block;background:none;border:0;font:700 21px var(--hand);color:#8a6f58;text-decoration:underline;cursor:pointer;margin:2px auto 0}
 
 /* ================= VIEWER ================= */
@@ -193,4 +193,5 @@ html,body{height:100%;overflow:hidden;font-family:"Hind Siliguri",sans-serif;col
   <div id="sheet"><button id="shX" type="button" aria-label="close">&times;</button>
     <div class="shT">Loved it? Make someone smile too &#9829;</div>
     <div class="shS">Write a letter back. It is free and takes one minute.</div>
-    <a class="shB" id="shWrite" href="#"
+    <a class="shB" id="shWrite" href="#"></a>
+    <a class="shB two" id="shNew" href="#">Sen
