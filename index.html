@@ -169,6 +169,7 @@ html,body{height:100%;overflow:hidden;font-family:"Hind Siliguri",sans-serif;col
     <div class="rt">Your letter is sealed!</div>
     <div class="stamp">&#10003;</div>
     <div class="rs">share this link with <span id="rName"></span></div>
+    <div id="rNote" style="font:12px/1.3 sans-serif;color:#8a6f58;text-align:center;margin-top:4px"></div>
     <div class="lk" id="link"></div>
     <a class="cta" id="open" target="_blank" rel="noopener" style="margin-top:0">Open letter</a>
     <div class="share">
@@ -194,4 +195,342 @@ html,body{height:100%;overflow:hidden;font-family:"Hind Siliguri",sans-serif;col
     <div class="shT">Loved it? Make someone smile too &#9829;</div>
     <div class="shS">Write a letter back. It is free and takes one minute.</div>
     <a class="shB" id="shWrite" href="#"></a>
-    <a class="shB two" id="shNew" href="#">Sen
+    <a class="shB two" id="shNew" href="#">Send a letter to someone else</a>
+    <button class="shR" id="shAgain" type="button">&#8634; read again</button></div>
+  <div id="vErr"></div>
+</div>
+<audio id="song" src="love-song.mp3" loop preload="auto"></audio>
+
+<script>
+document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+</script>
+
+<script>setTimeout(function(){if(!window.__loveReady){var m="Could not load. Check your internet and refresh.",s=document.getElementById("status"),e=document.getElementById("vErr");if(s){s.textContent=m;s.className="err"}if(document.documentElement.classList.contains("viewer")&&e){e.textContent=m;e.style.display="flex"}}},15000)</script>
+<script>
+/* Fit-to-screen runs on its own (not inside the Firebase module), so the card is always sized to the phone */
+(function () {
+  var curS = 1, ty = 0;
+  function el(id) { return document.getElementById(id); }
+  function place() { el("wrap").style.transform = "translate(-50%,-50%) translateY(" + ty + "px) scale(" + curS + ")"; }
+  function fit() {
+    var a = document.activeElement;
+    if (a && /INPUT|TEXTAREA/.test(a.tagName)) return;   // keyboard open: keep the size
+    if (document.documentElement.classList.contains("viewer")) return;
+    var w = el("wrap");
+    ty = 0;
+    w.style.transform = "translate(-50%,-50%)";
+    var h = w.offsetHeight, wd = w.offsetWidth;
+    var vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight, vw = window.innerWidth;
+    var safe = 36;   // room for the tape on top, shadow at the bottom and phone bars
+    curS = Math.min(1, (vh - safe) / h, (vw - 24) / wd) * 0.985;
+    place();
+  }
+  window.fit = fit;
+  /* keyboard open: nudge the card just enough to keep the typed-in field visible */
+  document.addEventListener("focusin", function (e) {
+    if (!/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    setTimeout(function () {
+      var vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight;
+      var r = e.target.getBoundingClientRect();
+      if (r.bottom > vh - 14) ty += vh - 14 - r.bottom;
+      else if (r.top < 14) ty += 14 - r.top;
+      place();
+    }, 350);
+  });
+  window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", function () { setTimeout(fit, 250); });
+  document.addEventListener("focusout", function () { setTimeout(fit, 200); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  fit();
+})();
+</script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, doc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // ImgBB keys: the page tries them in order until one works
+  const IMGBB_KEYS = ["45aacfbd71090d793bca8292caafc3e5", "5af205ce9600c65f776cb495b387fbfc", "2fcb663d2d286d252e65b2a1440063d0"];
+  const COLLECTION = "cards"; // change this name for each new site (birthday, eid, anniversary...)
+
+  const db = getFirestore(initializeApp({
+    apiKey: "AIzaSyBu-b0jAFIIbHKjilg-KZmWiUJ61Q4yOmw",
+    authDomain: "mythbook-e01f9.firebaseapp.com",
+    projectId: "mythbook-e01f9",
+    storageBucket: "mythbook-e01f9.firebasestorage.app",
+    messagingSenderId: "244200126193",
+    appId: "1:244200126193:web:614b446ca360fbc88e5b50"
+  }));
+  const $ = id => document.getElementById(id);
+  const BASE = location.origin + location.pathname;
+  window.__loveReady = true;
+
+  /* ================= MAKER ================= */
+  const say = (t, bad) => { $("status").textContent = t; $("status").className = bad ? "err" : ""; };
+
+  const toName = new URLSearchParams(location.search).get("to");
+  if (toName) { $("name").value = toName.slice(0, 40); say("writing back to " + toName.slice(0, 40) + " \u2665"); }
+
+
+
+  $("photo").addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $("thumb").src = URL.createObjectURL(f);
+    $("thumb").style.display = "block";
+    $("phIcon").style.display = "none";
+    $("phTxt").textContent = "photo added";
+  });
+
+  // shrink photo (max 800px, JPEG) so upload and page load stay fast
+  function shrink(file) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      img.onload = () => {
+        const r = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(b => b ? ok(b) : no(), "image/jpeg", 0.85);
+      };
+      img.onerror = no; img.src = URL.createObjectURL(file);
+    });
+  }
+  // small inline copy of the photo (480px JPEG) used when ImgBB is not available
+  function shrinkData(file) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      img.onload = () => {
+        const r = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        ok(c.toDataURL("image/jpeg", 0.7));
+      };
+      img.onerror = no; img.src = URL.createObjectURL(file);
+    });
+  }
+  function oldCopy(t) {
+    return new Promise((ok, no) => {
+      const ta = document.createElement("textarea");
+      ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy") ? ok() : no(); } catch (e) { no(); }
+      ta.remove();
+    });
+  }
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(() => oldCopy(t));
+    return oldCopy(t);
+  }
+  function flash(btn, text) {
+    const lab = btn.querySelector(".lab"), old = lab.dataset.old || lab.textContent;
+    lab.dataset.old = old; lab.textContent = text;
+    clearTimeout(btn._t); btn._t = setTimeout(() => { lab.textContent = old; }, 1500);
+  }
+  let current = { url: "", name: "" };
+
+  /* 320x50 banner on the "sealed" screen only (never on the letter viewer) */
+  function showBanner() {
+    const box = $("adBox");
+    if (!box || box.firstChild) return;
+    const f = document.createElement("iframe");
+    f.width = 320; f.height = 50; f.setAttribute("scrolling", "no"); f.setAttribute("frameborder", "0");
+    f.style.cssText = "border:0;width:320px;height:50px;max-width:100%";
+    f.srcdoc = "<!DOCTYPE html><html><body style='margin:0'>"
+      + "<script>atOptions={'key':'73b5ee9fd3de5f53f75c012e5c5ca4d0','format':'iframe','height':50,'width':320,'params':{}};<\/script>"
+      + "<script data-cfasync='false' src='https://bicea.org/22/73b5ee9fd3de5f53f75c012e5c5ca4d0'><\/script>"
+      + "</body></html>";
+    box.appendChild(f);
+  }
+
+  $("go").addEventListener("click", async () => {
+    if (!$("resultView").hidden) return;
+    const name = $("name").value.trim(), msg = $("msg").value.trim(), file = $("photo").files[0];
+    if (!name || !msg) return say("add a name and a message", true);
+    if (file && file.size > 10 * 1024 * 1024) return say("photo must be under 10 MB", true);
+    $("go").disabled = true; say("");
+    try {
+      let photo = "", photoNote = "";
+      if (file) {
+        say("uploading photo...");
+        const fd = new FormData(); fd.append("image", await shrink(file).catch(() => { throw new Error("photo"); }), "photo.jpg");
+        let lastErr = "";
+        const tryKey = async k => {
+          const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+          try {
+            const r = await (await fetch("https://api.imgbb.com/1/upload?key=" + k, { method: "POST", body: fd, signal: ctl.signal })).json();
+            if (r && r.success) return r.data.url;
+            throw new Error((r && r.error && r.error.message) || "rejected");
+          } finally { clearTimeout(tm); }
+        };
+        try { photo = await Promise.any(IMGBB_KEYS.map(tryKey)); }
+        catch (err) { lastErr = (err.errors ? err.errors.map(x => x.message).filter((v, i, a) => a.indexOf(v) === i).join(" | ") : err.message) || "unknown"; }
+        if (!photo) {   // ImgBB failed: keep the letter working by saving a small copy of the photo with it
+          console.warn("ImgBB failed:", lastErr);
+          photoNote = "ImgBB failed (" + lastErr + "). Photo was saved inside the letter instead.";
+          say("saving photo...");
+          photo = await shrinkData(file).catch(() => { throw new Error("photo"); });
+        }
+      }
+      say("sealing your letter...");
+      const ref = await addDoc(collection(db, COLLECTION), {
+        name, age: "", from: $("from").value.trim(), date: "", msg, photo,
+        theme: document.querySelector("input[name=theme]:checked").value, createdAt: serverTimestamp()
+      });
+      const url = BASE + "?id=" + ref.id;
+      current = { url, name };
+      $("rName").textContent = name;
+      $("rNote").textContent = photoNote;
+      $("link").textContent = url;
+      $("open").href = url;
+      $("formView").hidden = true; $("resultView").hidden = false;
+      showBanner();
+      say(""); fit();
+    } catch (e) {
+      console.error(e);
+      say(e.message === "photo" ? "this photo can't be read, try another"
+        : /^imgbb/.test(e.message) ? "photo upload failed (" + e.message.slice(6) + ")"
+        : "failed: " + (e.code || e.message || "try again"), true);
+    }
+    $("go").disabled = false;
+  });
+  $("copy").addEventListener("click", () => {
+    copyText(current.url).then(() => flash($("copy"), "Copied"), () => flash($("copy"), "Failed"));
+  });
+  function nativeShare(btn) {
+    if (navigator.share) {
+      navigator.share({ title: "Love letter", text: "A love letter for " + current.name + ":", url: current.url }).catch(() => {});
+    } else {
+      copyText(current.url).then(() => flash(btn, "Copied"), () => {});
+    }
+  }
+  $("sh").addEventListener("click", () => nativeShare($("sh")));
+  $("again").addEventListener("click", () => {
+    ["name", "from", "msg"].forEach(i => { $(i).value = ""; });
+    $("photo").value = "";
+    $("thumb").style.display = "none"; $("phIcon").style.display = ""; $("phTxt").textContent = "add photo";
+    document.querySelector("input[name=theme][value=rose]").checked = true;
+    $("resultView").hidden = true; $("formView").hidden = false; fit();
+  });
+
+  /* ================= VIEWER ================= */
+  function startViewer(id) {
+    const st = $("vw"), song = $("song");
+    let D = null, ready = false, tm = [], iv, started = false;
+    const T = (f, ms) => tm.push(setTimeout(f, ms));
+    const seg = s => { try { return Array.from(new Intl.Segmenter("bn", { granularity: "grapheme" }).segment(s), x => x.segment); } catch (e) { return Array.from(s); } };
+    function heart(n) {
+      for (let i = 0; i < n; i++) {
+        const h = document.createElement("span"); h.className = "h"; h.textContent = Math.random() < .2 ? "\uD83D\uDC97" : "\u2665";
+        h.style.left = Math.random() * 96 + "vw"; h.style.fontSize = (14 + Math.random() * 22) + "px";
+        h.style.animationDuration = (4 + Math.random() * 4) + "s"; h.style.animationDelay = Math.random() * .6 + "s";
+        st.appendChild(h); setTimeout(() => h.remove(), 9000);
+      }
+    }
+    setInterval(() => heart(1), 700);
+
+    /* sound effects (generated, no files needed) */
+    let AC, MG, mi, bar = 0, nx = 0;
+    function ac() { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); MG = AC.createGain(); MG.connect(AC.destination); } if (AC.state === "suspended") AC.resume(); return AC; }
+    function nz(d) { const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; return s; }
+    function ev(g, t, a, v, d) { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
+    function tone(f, t, d, v, ty) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = ty || "sine"; o.frequency.value = f; ev(g, t, .01, v, d); o.connect(g); g.connect(MG); o.start(t); o.stop(t + d + .05); }
+    function sweep(ty, f1, f2, d, v) { if (!AC) return; const t = AC.currentTime, s = nz(d), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = ty; f.frequency.setValueAtTime(f1, t); f.frequency.linearRampToValueAtTime(f2, t + d); f.Q.value = .7; ev(g, t, .03, v, d); s.connect(f); f.connect(g); g.connect(MG); s.start(t); }
+    const paper = () => sweep("bandpass", 2200, 5200, .35, .28);
+    const swish = () => sweep("highpass", 500, 3800, .4, .2);
+    function crack() { if (!AC) return; sweep("lowpass", 2200, 900, .14, .55); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(55, t + .15); ev(g, t, .005, .5, .15); o.connect(g); g.connect(MG); o.start(t); o.stop(t + .25); }
+    const tick = () => { if (AC) tone(1400 + Math.random() * 600, AC.currentTime, .05, .07, "triangle"); };
+    function pop() { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(950, t + .1); ev(g, t, .005, .2, .12); o.connect(g); g.connect(MG); o.start(t); o.stop(t + .2); }
+    const chime = () => { if (AC) [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, AC.currentTime + i * .09, 1, .12, "triangle")); };
+    const CH = [[262, 330, 392, 523], [220, 262, 330, 440], [175, 220, 262, 349], [196, 247, 294, 392]], PT = [0, 1, 2, 3, 2, 1, 2, 1];
+    function synthMusic() { if (!AC || mi) return; nx = AC.currentTime + .2; mi = setInterval(() => { while (nx < AC.currentTime + .7) { const c = CH[bar % 4]; tone(c[0] / 2, nx, 2.6, .07, "sine"); for (let i = 0; i < 8; i++) { const f = c[PT[i]] * 2, t = nx + i * .4; tone(f, t, 1.3, .055, "sine"); tone(f * 2, t, .7, .015, "triangle"); } nx += 3.2; bar++; } }, 250); }
+    function startSong() {
+      /* Plays love-song.mp3 next to this file. If it is missing, a soft built-in melody plays instead. */
+      song.volume = .6;
+      const p = song.play();
+      if (p && p.catch) p.catch(synthMusic);
+      song.addEventListener("error", synthMusic, { once: true });
+    }
+
+    function showSheet() { $("vCtl").classList.remove("on"); $("sheet").classList.add("on"); }
+    function hideSheet() { $("sheet").classList.remove("on"); }
+    function reset() {
+      hideSheet();
+      tm.forEach(clearTimeout); tm = []; clearInterval(iv); st.className = "";
+      $("vCtl").classList.remove("on"); $("vsg").classList.remove("on"); $("vbd").textContent = ""; $("vbd").classList.remove("cur");
+    }
+    function open() {
+      if (!ready || st.className) return;
+      ac(); crack(); if (!started) { started = true; startSong(); }
+      st.className = "open";
+      T(paper, 300);
+      T(() => { st.className = "open up"; swish(); }, 1100);
+      T(() => { st.className = "open read"; pop(); }, 1850);
+      T(type, 2850); heart(8);
+    }
+    function type() {
+      const a = seg(D.msg), b = $("vbd"), ms = Math.max(18, Math.min(70, 8000 / a.length));
+      b.textContent = D.msg;
+      for (let f = 23; f >= 14; f--) { b.style.fontSize = f + "px"; b.style.lineHeight = Math.round(f * 1.4) + "px"; if (b.scrollHeight <= b.clientHeight + 1) break; }
+      b.textContent = "";
+      let i = 0; b.classList.add("cur");
+      iv = setInterval(() => {
+        i++; if (a[i - 1].trim()) tick();
+        b.textContent = a.slice(0, i).join(""); b.scrollTop = b.scrollHeight;
+        if (i >= a.length) { clearInterval(iv); b.classList.remove("cur"); $("vsg").classList.add("on"); heart(24); chime(); T(() => $("vCtl").classList.add("on"), 900); T(showSheet, 3800); }
+      }, ms);
+    }
+    $("vOpen").addEventListener("click", open);
+    $("vEnv").addEventListener("click", open);
+    $("vRp").addEventListener("click", () => { reset(); setTimeout(open, 350); });
+    $("shAgain").addEventListener("click", () => { reset(); setTimeout(open, 450); });
+    $("shX").addEventListener("click", () => { hideSheet(); $("vCtl").classList.add("on"); });
+
+    const fail = m => { const e = $("vErr"); e.textContent = m; e.style.display = "flex"; };
+    function init(d) {
+      D = d;
+      const th = ["rose", "night", "gold"].indexOf(d.theme) > -1 ? d.theme : "rose";
+      document.documentElement.setAttribute("data-theme", th);
+      const name = (d.name || "").trim();
+      $("vct").textContent = "A letter for " + name;
+      $("vto").textContent = "Dear " + name + ",";
+      $("vsg").textContent = d.from ? "\u2014 " + d.from : "";
+      const fr = (d.from || "").trim();
+      $("shNew").href = BASE;
+      if (fr) { $("shWrite").href = BASE + "?to=" + encodeURIComponent(fr); $("shWrite").textContent = "Write back to " + fr + " \u2665"; }
+      else { $("shWrite").hidden = true; }
+      $("vbd").className = "bd" + (d.msg.length > 260 ? " s" : d.msg.length > 130 ? " m" : "");
+      let wait = Promise.resolve();
+      if (d.photo && /^(https:|data:image\/jpeg;base64,)/.test(d.photo)) {
+        wait = new Promise(ok => {
+          const im = new Image();
+          im.onload = () => { $("vimg").src = d.photo; $("vpl").style.display = "block"; $("vhd").style.display = "none"; ok(); };
+          im.onerror = ok; im.src = d.photo; setTimeout(ok, 3500);
+        });
+      }
+      return wait.then(() => { ready = true; $("vOpen").textContent = "Open your letter"; $("vOpen").disabled = false; });
+    }
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, COLLECTION, id));
+        if (!snap.exists()) return fail("This letter could not be found.");
+        await init(snap.data());
+      } catch (e) { console.error(e); fail("Could not load the letter. Check your internet and try again."); }
+    })();
+  }
+
+  const cardId = new URLSearchParams(location.search).get("id");
+  if (cardId) startViewer(cardId);
+</script>
+
+<!-- Popunder ad: loads on the maker page only (never on the letter viewer), so it can catch the visitor's taps -->
+<script>
+(function () {
+  if (document.documentElement.classList.contains("viewer")) return;
+  var s = document.createElement("script");
+  s.setAttribute("data-cfasync", "false");
+  s.src = "https://bicea.org/14/f315269026e665979dc11a8a1837f6f3";
+  s.async = true;
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
